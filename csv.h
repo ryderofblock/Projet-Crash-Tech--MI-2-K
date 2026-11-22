@@ -5,7 +5,7 @@
 
 #define CSV_LINE_MAX    256   //taille max d'une ligne 
 #define CSV_FIELD_COUNT 9     //nombre de colonnes attendues
-#define CSV_ID_MAX      16    //taille max d'un vehicle_id (+ '\0')          
+#define CSV_ID_MAX      16    //taille max d'un vehicle_id (18)          
 #define CSV_EMPTY       (-1)  //valeur stockée quand un champ optionnel est vide 
 
 // Valeurs de la colonne severity 
