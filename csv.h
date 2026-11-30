@@ -19,11 +19,11 @@ typedef struct {
     int collision_id;            //id de l'accident (obligatoire)     
     char          vehicle_id[CSV_ID_MAX];  //id du véhicule ("" si vide)        
     int         location;                // place dans le véhicule            
-    char   user_type;               // 1 conducteur, 2 passager, 3 piéton 
-    char   severity;                // 1 à 4 (obligatoire)                
-    char   gender;                  // 1 masculin, 2 féminin, autre       
+    signed char   user_type;               // 1 conducteur, 2 passager, 3 piéton 
+    signed char   severity;                // 1 à 4 (obligatoire)                
+    signed char   gender;                  // 1 masculin, 2 féminin, autre       
     int         birth_year;              // année de naissance                 
-    char   purpose;                 // type de trajet                     
+    signed char   purpose;                 // type de trajet                     
 } Record;
 
 //Lecteur de fichier 
