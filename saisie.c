@@ -12,7 +12,7 @@ int saisir_entier(const char *message, int min, int max) {  //demande un nbm (en
             while (getchar() != '\n');
             return nombre;
         }
-        while (getchar() != '\n');
+        while (getc() != '\n');
         printf("Saisie invalide. Choisis un nombre entre %d et %d.\n", min, max); 
     }
 }
