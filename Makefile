@@ -1,8 +1,11 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c99
 
-test_csv: src/csv.c src/test_csv.c
-	$(CC) $(CFLAGS) -o test_csv src/csv.c src/test_csv.c
+crashTech: main.o csv.o saisie.o
+	$(CC) $(CFLAGS) -o crashTech main.o csv.o saisie.o
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c $<
 
 clean:
-	rm -f *.o test_csv crashTech
+	rm -f *.o crashTech
