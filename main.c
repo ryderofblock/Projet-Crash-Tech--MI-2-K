@@ -9,7 +9,7 @@ int main(int argc, char *argv[]) {
     }
 
     const char *mode = argv[1]; // recup du mode demandé
-    const char *fichier_csv = //argv[2]; 
+    const char *fichier_csv = argv[2]; 
    
     
     FILE *f = fopen(fichier_csv, "r");
