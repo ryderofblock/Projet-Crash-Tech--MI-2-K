@@ -4,7 +4,7 @@
 #include "annee.h"
 
 int main(int argc, char *argv[]) {
-    if (argc != 3) {               // 2 arguments attendus (+ le nom du programme)
+    if (argc != 3) {               // 2 arguments attendus 
         printf("Utilisation : %s <MODE> <fichier.csv>\n", argv[0]);
         return 1;
     }
