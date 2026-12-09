@@ -55,13 +55,13 @@ void menu_annee(const char *fichier_csv) {
         printf("1. Afficher les donnees d'une annee\n");
         printf("0. Quitter\n");
 
-        choix = lire_entier("Choix : ", 0, 1);
+        choix = saisir_entier("Choix : ", 0, 1);
         if (choix == 0) {
             printf("Sortie du mode YEAR_DATA.\n");
             break;
         }
 
-        annee = lire_entier("Annee : ", 1900, 2026);
+        annee = saisir_entier("Annee : ", 1900, 2026);
         afficher_annee(fichier_csv, annee);
     }
 }
