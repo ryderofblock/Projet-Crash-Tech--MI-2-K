@@ -5,8 +5,19 @@
 #include "annee.h"
 
 #define TAILLE_LIGNE 512
+#define TAILLE_ID 64
+#define MAX_ACCIDENTS 10000
 
-static void afficher_annee(const char *fichier_csv, int annee_cible) { //static : visible uniquement dans annee.c 
+static int deja_compte(char ids[][TAILLE_ID], int nb_ids, const char *id) {              // on verifie si l'idf d'accident a deja un compte 
+    for (int i = 0; i < nb_ids; i++) {
+        if (strcmp(ids[i], id) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void afficher_annee(const char *fichier_csv, int annee_cible) {
     FILE *f = fopen(fichier_csv, "r");
     if (f == NULL) {
         printf("Erreur : impossible d'ouvrir %s\n", fichier_csv);
@@ -14,10 +25,14 @@ static void afficher_annee(const char *fichier_csv, int annee_cible) { //static 
     }
 
     char ligne[TAILLE_LIGNE];
-    int nb_trouves = 0;
+    char ids_vus[MAX_ACCIDENTS][TAILLE_ID];
+    int nb_accidents = 0;
+    int nb_victimes = 0;
+    int indemnes = 0;
+    int tues = 0;
+    int blesses_graves = 0;
+    int blesses_legers = 0;
     int premiere_ligne = 1;
-
-    printf("\n--- Resultats pour l'annee %d ---\n", annee_cible);
 
     while (fgets(ligne, sizeof(ligne), f) != NULL) {
         if (premiere_ligne) {
@@ -25,27 +40,61 @@ static void afficher_annee(const char *fichier_csv, int annee_cible) { //static 
             continue;
         }
 
-        char copie[TAILLE_LIGNE];
+
+        char copie[TAILLE_LIGNE];              // on doit copier car strtok coupe direcetement la chaine
         strcpy(copie, ligne);
 
-        char *champ = strtok(copie, ";,");
-        if (champ != NULL && atoi(champ) == annee_cible) {
-            ligne[strcspn(ligne, "\r\n")] = '\0'; // enleve le retour a la ligne 
-            puts(ligne);
-            nb_trouves++;
+        char *col1 = strtok(copie, ";,");
+        if (col1 == NULL || atoi(col1) != annee_cible) {
+            continue;
+        }
+
+        // verification du meme accidant 
+        char *col2 = strtok(NULL, ";,");
+        if (col2 != NULL && nb_accidents < MAX_ACCIDENTS) {
+            col2[strcspn(col2, "\r\n")] = '\0';
+            if (!deja_compte(ids_vus, nb_accidents, col2)) {
+                strcpy(ids_vus[nb_accidents], col2);
+                nb_accidents++;
+            }
+        }
+
+     // gravite de la victime 
+        char *col7 = NULL;
+        for (int i = 3; i <= 7; i++) {
+            col7 = strtok(NULL, ";,");
+            if (col7 == NULL) {
+                break;
+            }
+        }
+
+        if (col7 != NULL) {
+            nb_victimes++;
+            int gravite = atoi(col7);
+            if (gravite == 1) {
+                indemnes++;
+            } else if (gravite == 2) {
+                tues++;
+            } else if (gravite == 3) {
+                blesses_graves++;
+            } else if (gravite == 4) {
+                blesses_legers++;
+            }
         }
     }
 
-    if (nb_trouves > 0) {
-        printf("Total : %d ligne(s)\n", nb_trouves);
-    } else {
-        printf("Rien trouve pour %d.\n", annee_cible);
-    }
+    printf("\n--- Statistiques de l'annee %d ---\n", annee_cible);
+    printf("Accidents      : %d\n", nb_accidents);
+    printf("Victimes       : %d\n", nb_victimes);
+    printf("  Indemnes       : %d\n", indemnes);
+    printf("  Tues           : %d\n", tues);
+    printf("  Blesses graves : %d\n", blesses_graves);
+    printf("  Blesses legers : %d\n", blesses_legers);
 
     fclose(f);
 }
 
-/* Menu du mode YEAR_DATA */
+/* Menu principal du mode YEAR_DATA */
 void menu_annee(const char *fichier_csv) {
     int choix;
     int annee;
@@ -61,7 +110,7 @@ void menu_annee(const char *fichier_csv) {
             break;
         }
 
-        annee = saisir_entier("Annee : ", 1900, 2026);
+        annee = saisir_entier("Annee (2005-2024) : ", 2005, 2024);
         afficher_annee(fichier_csv, annee);
     }
 }
