@@ -23,7 +23,7 @@ int main(int argc, char *argv[]) {
         menu_annee(fichier_csv);
     }
     else if (strcmp(mode, "AGE_DATA") == 0) {
-        printf("Mode AGE_DATA selectionne.\n");
+         menu_age(fichier_csv);
     }
     else if (strcmp(mode, "CRASH_DATA") == 0) {
         printf("Mode CRASH_DATA selectionne.\n");
