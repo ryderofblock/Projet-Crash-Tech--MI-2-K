@@ -2,6 +2,7 @@
 #include <string.h>
 #include "saisie.h"
 #include "annee.h"
+#include "age.h"
 
 int main(int argc, char *argv[]) {
     if (argc != 3) {               // 2 arguments attendus 
