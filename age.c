@@ -5,8 +5,11 @@
 #include "age.h"
 
 #define TAILLE_LIGNE 512
+#define NB_TRANCHES 10
+#define TAILLE_TRANCHE 10
+#define LARGEUR_BARRE 30
 
-//fonction creation maillon pour un age 
+// alloue un nouveau maillon pour un age qu'on n'a pas encore vu
 static NoeudAge *creer_maillon(int age) {
     NoeudAge *n = malloc(sizeof(NoeudAge));
     if (n == NULL) {
@@ -14,6 +17,7 @@ static NoeudAge *creer_maillon(int age) {
         return NULL;
     }
 
+    // tout a 0 au depart, on incrementera en lisant le csv
     n->age = age;
     n->nb_conducteurs = 0;
     n->nb_passagers = 0;
@@ -24,7 +28,7 @@ static NoeudAge *creer_maillon(int age) {
     return n;
 }
 
-// fonction de Cherche un age dans la liste, ou cree le maillon s'il n'existe pas encore 
+// regarde si l'age existe deja dans la liste, sinon on l'ajoute devant
 static NoeudAge *trouver_ou_creer(NoeudAge **tete, int age) {
     NoeudAge *actuel = *tete;
     while (actuel != NULL) {
@@ -39,12 +43,13 @@ static NoeudAge *trouver_ou_creer(NoeudAge **tete, int age) {
         return NULL;
     }
 
+    // insertion en tete (plus simple et rapide)
     nouveau->suivant = *tete;
     *tete = nouveau;
     return nouveau;
 }
 
-//ajoute une pers selon sexe et type
+// met a jour le type d'usager et le sexe sur le bon maillon
 static void compter_usager(NoeudAge *n, int type_usager, int sexe) {
     if (n == NULL) {
         return;
@@ -65,7 +70,7 @@ static void compter_usager(NoeudAge *n, int type_usager, int sexe) {
     }
 }
 
-//charge le csv dans la liste chainee 
+// lit le csv ligne par ligne et remplit la liste chainee
 static NoeudAge *charger_ages(const char *fichier_csv) {
     FILE *f = fopen(fichier_csv, "r");
     if (f == NULL) {
@@ -78,15 +83,16 @@ static NoeudAge *charger_ages(const char *fichier_csv) {
     int premiere_ligne = 1;
 
     while (fgets(ligne, sizeof(ligne), f) != NULL) {
+        // on saute l'entete du csv
         if (premiere_ligne) {
             premiere_ligne = 0;
             continue;
         }
 
+        // on copie la ligne car strtok modifie la chaine
         char copie[TAILLE_LIGNE];
         strcpy(copie, ligne);
 
-        //lecture colone utiles 
         char *c_annee = strtok(copie, ";,");
         strtok(NULL, ";,");
         strtok(NULL, ";,");
@@ -103,7 +109,7 @@ static NoeudAge *charger_ages(const char *fichier_csv) {
         int sexe = atoi(c_sexe);
         int val = atoi(c_age);
 
-        /* Si la colonne contient une annee de naissance, on calcule l'age */
+        // parfois la colonne contient une annee de naissance au lieu de l'age
         int age = (val > 1800 && annee >= val) ? (annee - val) : val;
         if (age < 0 || age > 120) {
             continue;
@@ -117,7 +123,7 @@ static NoeudAge *charger_ages(const char *fichier_csv) {
     return tete;
 }
 
-
+// affiche le detail d'un seul age
 static void afficher_maillon(const NoeudAge *n) {
     int total = n->nb_conducteurs + n->nb_passagers + n->nb_pietons;
     printf("Age %3d | Total: %4d | Cond: %3d | Pass: %3d | Piet: %3d | H: %3d | F: %3d\n",
@@ -125,7 +131,7 @@ static void afficher_maillon(const NoeudAge *n) {
            n->nb_hommes, n->nb_femmes);
 }
 
-
+// cherche un age precis dans la liste
 static void afficher_age_exact(const NoeudAge *tete, int age_cible) {
     const NoeudAge *actuel = tete;
     while (actuel != NULL) {
@@ -139,7 +145,7 @@ static void afficher_age_exact(const NoeudAge *tete, int age_cible) {
     printf("\nAucune donnee pour l'age %d.\n", age_cible);
 }
 
-
+// additionne tout ce qu'il y a entre min_age et max_age
 static void afficher_tranche(const NoeudAge *tete, int min_age, int max_age) {
     const NoeudAge *actuel = tete;
     int cond = 0, pass = 0, piet = 0, h = 0, f = 0, total_lignes = 0;
@@ -170,7 +176,7 @@ static void afficher_tranche(const NoeudAge *tete, int min_age, int max_age) {
     printf("  Femmes      : %d\n", f);
 }
 
-/* Affiche tous les ages de la liste */
+// affiche tous les ages presents dans la liste
 static void afficher_tout(const NoeudAge *tete) {
     const NoeudAge *actuel = tete;
     printf("\n--- Tous les ages ---\n");
@@ -180,6 +186,74 @@ static void afficher_tout(const NoeudAge *tete) {
     }
 }
 
+// regroupe par tranches de 10 ans et trace des barres de '#' proportionnelles au max
+static void afficher_pyramide(const NoeudAge *tete) {
+    int totaux[NB_TRANCHES] = {0};
+    int max_total = 0;
+
+    const NoeudAge *actuel = tete;
+    while (actuel != NULL) {
+        int idx = actuel->age / TAILLE_TRANCHE;
+        if (idx >= 0 && idx < NB_TRANCHES) {
+            totaux[idx] += actuel->nb_conducteurs + actuel->nb_passagers + actuel->nb_pietons;
+        }
+        actuel = actuel->suivant;
+    }
+
+    // on cherche le max pour que la plus grande barre fasse au max LARGEUR_BARRE caracteres
+    for (int i = 0; i < NB_TRANCHES; i++) {
+        if (totaux[i] > max_total) {
+            max_total = totaux[i];
+        }
+    }
+
+    printf("\n--- Pyramide des ages (0-99 ans) ---\n");
+    if (max_total == 0) {
+        printf("Aucune donnee disponible.\n");
+        return;
+    }
+
+    // de 90-99 en haut jusqu'a 0-9 en bas
+    for (int i = NB_TRANCHES - 1; i >= 0; i--) {
+        int bas = i * TAILLE_TRANCHE;
+        int haut = bas + TAILLE_TRANCHE - 1;
+        int nb_barres = (totaux[i] * LARGEUR_BARRE) / max_total;
+
+        printf("%2d-%2d | %4d | ", bas, haut, totaux[i]);
+        for (int b = 0; b < nb_barres; b++) {
+            putchar('#');
+        }
+        putchar('\n');
+    }
+}
+
+// resume rapide par grandes categories d'age
+static void afficher_grandes_tranches(const NoeudAge *tete) {
+    int t0_17 = 0, t18_24 = 0, t25_64 = 0, t65_plus = 0;
+    const NoeudAge *actuel = tete;
+
+    while (actuel != NULL) {
+        int total = actuel->nb_conducteurs + actuel->nb_passagers + actuel->nb_pietons;
+        if (actuel->age <= 17) {
+            t0_17 += total;
+        } else if (actuel->age <= 24) {
+            t18_24 += total;
+        } else if (actuel->age <= 64) {
+            t25_64 += total;
+        } else {
+            t65_plus += total;
+        }
+        actuel = actuel->suivant;
+    }
+
+    printf("\n--- Grandes tranches d'age ---\n");
+    printf("0-17 ans  : %d\n", t0_17);
+    printf("18-24 ans : %d\n", t18_24);
+    printf("25-64 ans : %d\n", t25_64);
+    printf("65+ ans   : %d\n", t65_plus);
+}
+
+// libere toute la liste pour ne pas laisser de fuites sous valgrind
 void age_free(NoeudAge *tete) {
     NoeudAge *actuel = tete;
     while (actuel != NULL) {
@@ -189,7 +263,7 @@ void age_free(NoeudAge *tete) {
     }
 }
 
-/* Menu du mode AGE_DATA */
+// boucle principale du menu AGE_DATA
 void menu_age(const char *fichier_csv) {
     NoeudAge *liste = charger_ages(fichier_csv);
     if (liste == NULL) {
@@ -202,9 +276,11 @@ void menu_age(const char *fichier_csv) {
         printf("1. Afficher un age exact\n");
         printf("2. Filtrer par tranche d'age\n");
         printf("3. Afficher tous les ages\n");
+        printf("4. Afficher la pyramide des ages\n");
+        printf("5. Grandes tranches d'age\n");
         printf("0. Quitter\n");
 
-        choix = saisir_entier("Choix : ", 0, 3);
+        choix = saisir_entier("Choix : ", 0, 5);
         if (choix == 0) {
             printf("Sortie du mode AGE_DATA.\n");
             break;
@@ -219,6 +295,10 @@ void menu_age(const char *fichier_csv) {
             afficher_tranche(liste, min_age, max_age);
         } else if (choix == 3) {
             afficher_tout(liste);
+        } else if (choix == 4) {
+            afficher_pyramide(liste);
+        } else if (choix == 5) {
+            afficher_grandes_tranches(liste);
         }
     }
 
