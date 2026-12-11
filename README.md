@@ -33,6 +33,7 @@ Types d'usagers :
 
 ## Structure du projet
 Projet-Crash-Tech--MI-2-K/
+ ```text
 ├── main.c            # Point d'entrée et sélection du mode
 ├── saisie.c          # Lecture et validation des saisies utilisateur
 ├── saisie.h
