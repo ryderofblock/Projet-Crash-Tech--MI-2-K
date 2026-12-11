@@ -3,34 +3,39 @@
 #include "saisie.h"
 #include "annee.h"
 #include "age.h"
+#include "csv.h"
+
+// a changer si Aymen a appele sa fonction autrement
+void menu_crash(const char *fichier_csv);
 
 int main(int argc, char *argv[]) {
-    if (argc != 3) {               // 2 arguments attendus 
-        printf("Utilisation : %s <MODE> <fichier.csv>\n", argv[0]);
+    // il faut le mode et le chemin du csv
+    if (argc != 3) {
+        printf("Utilisation : %s <YEAR_DATA|AGE_DATA|CRASH_DATA> <fichier.csv>\n", argv[0]);
         return 1;
     }
 
-    const char *mode = argv[1]; // recup du mode demande
+    const char *mode = argv[1];
     const char *fichier_csv = argv[2];
 
+    // on teste juste que le fichier s'ouvre bien avant de lancer un menu
     FILE *f = fopen(fichier_csv, "r");
-    if (f == NULL) {                                                // verif que le fichier existe et peut etre ouvert
-        printf("Erreur : impossible d'ouvrir le fichier %s\n", fichier_csv);
+    if (f == NULL) {
+        printf("Erreur : impossible d'ouvrir %s\n", fichier_csv);
         return 1;
     }
     fclose(f);
 
+    // on envoie vers le bon mode
     if (strcmp(mode, "YEAR_DATA") == 0) {
         menu_annee(fichier_csv);
-    }
-    else if (strcmp(mode, "AGE_DATA") == 0) {
-         menu_age(fichier_csv);
-    }
-    else if (strcmp(mode, "CRASH_DATA") == 0) {
-        printf("Mode CRASH_DATA selectionne.\n");
-    }
-    else {
+    } else if (strcmp(mode, "AGE_DATA") == 0) {
+        menu_age(fichier_csv);
+    } else if (strcmp(mode, "CRASH_DATA") == 0) {
+        menu_crash(fichier_csv);
+    } else {
         printf("Mode inconnu : %s\n", mode);
+        printf("Modes disponibles : YEAR_DATA, AGE_DATA, CRASH_DATA\n");
         return 1;
     }
 
