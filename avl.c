@@ -2,8 +2,8 @@
 #include <stdlib.h>
 #include "crash.h"
 
-unsigned long long calculer_cle(int annee, int collision_id) {
-    return (unsigned long long)annee * 100000000ULL + (unsigned long long)collision_id; // ULL : sinon débordement
+unsigned long long calculer_cle(int annee, int id_collision) {
+    return (unsigned long long)annee * 100000000ULL + (unsigned long long)id_collision; // ULL : sinon débordement
 }
 
 int avl_hauteur(const Accident *noeud) {
@@ -58,15 +58,15 @@ static Accident *equilibrer(Accident *noeud) {
     return noeud;
 }
 
-static Accident *creer_accident(int annee, int collision_id) {
+static Accident *creer_accident(int annee, int id_collision) {
     Accident *nouveau = malloc(sizeof(Accident));
     if (nouveau == NULL) {
         fprintf(stderr, "Erreur : memoire insuffisante\n");
         exit(EXIT_FAILURE);
     }
-    nouveau->cle = calculer_cle(annee, collision_id);
+    nouveau->cle = calculer_cle(annee, id_collision);
     nouveau->annee = (short)annee;
-    nouveau->collision_id = collision_id;
+    nouveau->id_collision = id_collision;
     nouveau->hauteur = 1;
     nouveau->vehicules = NULL;
     nouveau->gauche = NULL;
@@ -75,17 +75,17 @@ static Accident *creer_accident(int annee, int collision_id) {
 }
 
 // *trouve reçoit le noeud de l'accident (nouveau ou déjà présent)
-Accident *avl_inserer(Accident *noeud, int annee, int collision_id, Accident **trouve) {
-    unsigned long long cle = calculer_cle(annee, collision_id);
+Accident *avl_inserer(Accident *noeud, int annee, int id_collision, Accident **trouve) {
+    unsigned long long cle = calculer_cle(annee, id_collision);
 
     if (noeud == NULL) {
-        *trouve = creer_accident(annee, collision_id);
+        *trouve = creer_accident(annee, id_collision);
         return *trouve;
     }
     if (cle < noeud->cle) {
-        noeud->gauche = avl_inserer(noeud->gauche, annee, collision_id, trouve);
+        noeud->gauche = avl_inserer(noeud->gauche, annee, id_collision, trouve);
     } else if (cle > noeud->cle) {
-        noeud->droite = avl_inserer(noeud->droite, annee, collision_id, trouve);
+        noeud->droite = avl_inserer(noeud->droite, annee, id_collision, trouve);
     } else {
         *trouve = noeud;
         return noeud;
