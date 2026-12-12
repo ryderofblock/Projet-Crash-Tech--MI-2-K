@@ -76,8 +76,9 @@ L'âge d'une victime est calculé ainsi : année de l'accident − année de nai
 | 1. Afficher un âge exact | pour un âge (0 à 120 ans) : le nombre de conducteurs, passagers et piétons, et le nombre d'hommes et de femmes |
 | 2. Filtrer par tranche d'âge | les mêmes informations, cumulées entre un âge minimum et un âge maximum |
 | 3. Afficher tous les âges | une ligne par âge présent dans le fichier |
-| 4. Afficher la pyramide des âges | une pyramide dans le terminal, par tranches de 10 ans (0 à 99 ans) |
+| 4. Afficher la pyramide des âges | une pyramide dans le terminal, par tranches de 10 ans (0 à 99 ans), avec le pourcentage de chaque tranche |
 | 5. Grandes tranches d'âge | le nombre de victimes par catégorie : 0-17, 18-24, 25-64 et 65 ans et plus |
+| 6. Pyramide en pourcentages (avec filtres) | la répartition par âge ou par tranche de 10 ans, en pourcentages, en filtrant par type d'usager (conducteur, passager, piéton) et/ou par genre (homme, femme) |
 
 ```text
 --- Tous les ages ---
@@ -182,6 +183,7 @@ Tous les modes lisent le fichier avec le même module `csv.c` (csv_ouvrir, csv_s
 
 - Le comptage des accidents du mode `YEAR_DATA` suppose que les victimes d'un même accident sont sur des lignes consécutives, comme dans le fichier fourni.
 - En mode `AGE_DATA`, les victimes dont l'année de naissance n'est pas renseignée, ou dont l'âge calculé est hors de 0 à 120 ans, ne sont pas comptées.
+- Si l'entrée standard est fermée (Ctrl+D) pendant un menu, le programme affiche un message et s'arrête immédiatement, sans libérer les structures déjà chargées.
 - Le mode `CRASH_DATA` charge tout le fichier en mémoire au démarrage, ce qui prend environ une seconde sur un fichier de la taille du jeu de données complet.
 
 ## Bonus réalisés
