@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "saisie.h"
+#include "csv.h"
 #include "age.h"
 
 #define TAILLE_LIGNE 512
@@ -70,56 +71,37 @@ static void compter_usager(NoeudAge *n, int type_usager, int sexe) {
     }
 }
 
-// lit le csv ligne par ligne et remplit la liste chainee
+// lit le csv avec csv_next et remplit la liste chainee
 static NoeudAge *charger_ages(const char *fichier_csv) {
-    FILE *f = fopen(fichier_csv, "r");
-    if (f == NULL) {
-        printf("Erreur : impossible d'ouvrir %s\n", fichier_csv);
+    CsvReader lecteur;
+    Record ligne;
+    CsvStatus statut;
+    NoeudAge *tete = NULL;
+
+    if (!csv_open(&lecteur, fichier_csv)) {
         return NULL;
     }
 
-    NoeudAge *tete = NULL;
-    char ligne[TAILLE_LIGNE];
-    int premiere_ligne = 1;
-
-    while (fgets(ligne, sizeof(ligne), f) != NULL) {
-        // on saute l'entete du csv
-        if (premiere_ligne) {
-            premiere_ligne = 0;
+    while ((statut = csv_next(&lecteur, &ligne)) == CSV_OK) {
+        // annee de naissance non renseignee : on ne peut pas calculer l'age
+        if (ligne.birth_year == CSV_EMPTY) {
             continue;
         }
-
-        // on copie la ligne car strtok modifie la chaine
-        char copie[TAILLE_LIGNE];
-        strcpy(copie, ligne);
-
-        char *c_annee = strtok(copie, ";,");
-        strtok(NULL, ";,");
-        strtok(NULL, ";,");
-        char *c_type = strtok(NULL, ";,");
-        char *c_sexe = strtok(NULL, ";,");
-        char *c_age  = strtok(NULL, ";,");
-
-        if (c_annee == NULL || c_type == NULL || c_sexe == NULL || c_age == NULL) {
-            continue;
-        }
-
-        int annee = atoi(c_annee);
-        int type_usager = atoi(c_type);
-        int sexe = atoi(c_sexe);
-        int val = atoi(c_age);
-
-        // parfois la colonne contient une annee de naissance au lieu de l'age
-        int age = (val > 1800 && annee >= val) ? (annee - val) : val;
+        int age = ligne.year - ligne.birth_year;
         if (age < 0 || age > 120) {
             continue;
         }
 
         NoeudAge *n = trouver_ou_creer(&tete, age);
-        compter_usager(n, type_usager, sexe);
+        compter_usager(n, ligne.user_type, ligne.gender);
     }
 
-    fclose(f);
+    csv_close(&lecteur);
+
+    if (statut == CSV_ERROR) {
+        age_free(tete);
+        return NULL;
+    }
     return tete;
 }
 
