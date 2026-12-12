@@ -13,7 +13,7 @@
 static NoeudAge *creer_maillon(int age) {
     NoeudAge *n = malloc(sizeof(NoeudAge));
     if (n == NULL) {
-        printf("Erreur : allocation memoire impossible.\n");
+        fprintf(stderr, "Erreur : allocation memoire impossible.\n");
         return NULL;
     }
 
@@ -24,18 +24,26 @@ static NoeudAge *creer_maillon(int age) {
     n->nb_pietons = 0;
     n->nb_hommes = 0;
     n->nb_femmes = 0;
+    for (int t = 0; t < 4; t++) {
+        for (int g = 0; g < 3; g++) {
+            n->nb_croise[t][g] = 0;
+        }
+    }
     n->suivant = NULL;
     return n;
 }
 
-// regarde si l'age existe deja dans la liste, sinon on l'ajoute devant
+// regarde si l'age existe deja dans la liste, sinon on l'ajoute
+// la liste reste triee par age croissant
 static NoeudAge *trouver_ou_creer(NoeudAge **tete, int age) {
+    NoeudAge *precedent = NULL;
     NoeudAge *actuel = *tete;
-    while (actuel != NULL) {
-        if (actuel->age == age) {
-            return actuel;
-        }
+    while (actuel != NULL && actuel->age < age) {
+        precedent = actuel;
         actuel = actuel->suivant;
+    }
+    if (actuel != NULL && actuel->age == age) {
+        return actuel;
     }
 
     NoeudAge *nouveau = creer_maillon(age);
@@ -43,9 +51,13 @@ static NoeudAge *trouver_ou_creer(NoeudAge **tete, int age) {
         return NULL;
     }
 
-    // insertion en tete (plus simple et rapide)
-    nouveau->suivant = *tete;
-    *tete = nouveau;
+    // insertion entre precedent et actuel
+    nouveau->suivant = actuel;
+    if (precedent == NULL) {
+        *tete = nouveau;
+    } else {
+        precedent->suivant = nouveau;
+    }
     return nouveau;
 }
 
@@ -68,6 +80,11 @@ static void compter_usager(NoeudAge *n, int type_usager, int sexe) {
     } else if (sexe == 2) {
         n->nb_femmes++;
     }
+
+    // comptage croise pour pouvoir filtrer (ex : femmes pietonnes)
+    int t = (type_usager >= 1 && type_usager <= 3) ? type_usager : 0;
+    int g = (sexe == 1 || sexe == 2) ? sexe : 0;
+    n->nb_croise[t][g]++;
 }
 
 // lit le csv avec csv_suivant et remplit la liste chainee
@@ -100,6 +117,9 @@ static NoeudAge *charger_ages(const char *fichier_csv) {
     if (statut == CSV_ERREUR) {
         age_liberer(tete);
         return NULL;
+    }
+    if (tete == NULL) {
+        fprintf(stderr, "Erreur : le fichier %s ne contient aucune donnee d'age exploitable\n", fichier_csv);
     }
     return tete;
 }
@@ -171,6 +191,7 @@ static void afficher_tout(const NoeudAge *tete) {
 static void afficher_pyramide(const NoeudAge *tete) {
     int totaux[NB_TRANCHES] = {0};
     int max_total = 0;
+    int somme = 0;
 
     const NoeudAge *actuel = tete;
     while (actuel != NULL) {
@@ -186,6 +207,7 @@ static void afficher_pyramide(const NoeudAge *tete) {
         if (totaux[i] > max_total) {
             max_total = totaux[i];
         }
+        somme += totaux[i];
     }
 
     printf("\n--- Pyramide des ages (0-99 ans) ---\n");
@@ -200,7 +222,7 @@ static void afficher_pyramide(const NoeudAge *tete) {
         int haut = bas + TAILLE_TRANCHE - 1;
         int nb_barres = (totaux[i] * LARGEUR_BARRE) / max_total;
 
-        printf("%2d-%2d | %4d | ", bas, haut, totaux[i]);
+        printf("%2d-%2d | %6d | %5.1f %% | ", bas, haut, totaux[i], 100.0 * totaux[i] / somme);
         for (int b = 0; b < nb_barres; b++) {
             putchar('#');
         }
@@ -234,6 +256,106 @@ static void afficher_grandes_tranches(const NoeudAge *tete) {
     printf("65+ ans   : %d\n", t65_plus);
 }
 
+// nombre de victimes d'un maillon qui passent les filtres (0 = pas de filtre)
+static int compter_filtre(const NoeudAge *n, int type_filtre, int genre_filtre) {
+    int total = 0;
+    for (int t = 0; t < 4; t++) {
+        for (int g = 0; g < 3; g++) {
+            if ((type_filtre == 0 || t == type_filtre) && (genre_filtre == 0 || g == genre_filtre)) {
+                total += n->nb_croise[t][g];
+            }
+        }
+    }
+    return total;
+}
+
+static const char *nom_type(int type_filtre) {
+    switch (type_filtre) {
+        case 1: return "conducteurs";
+        case 2: return "passagers";
+        case 3: return "pietons";
+        default: return "tous les usagers";
+    }
+}
+
+static const char *nom_genre(int genre_filtre) {
+    switch (genre_filtre) {
+        case 1: return "hommes";
+        case 2: return "femmes";
+        default: return "tous les genres";
+    }
+}
+
+// la plus grande valeur (nb_max) a une barre de LARGEUR_BARRE caracteres
+static void afficher_ligne_pourcentage(const char *etiquette, int nb, int total, int nb_max) {
+    double pct = 100.0 * nb / total;
+    int nb_barres = (nb * LARGEUR_BARRE) / nb_max;
+    printf("%-9s | %6d | %5.1f %% | ", etiquette, nb, pct);
+    for (int b = 0; b < nb_barres; b++) {
+        putchar('#');
+    }
+    putchar('\n');
+}
+
+// pyramide des ages en pourcentages, avec filtres type d'usager et genre
+static void afficher_pyramide_filtree(const NoeudAge *tete) {
+    printf("Type d'usager : 0. Tous  1. Conducteurs  2. Passagers  3. Pietons\n");
+    int type_filtre = saisir_entier("Type : ", 0, 3);
+    printf("Genre : 0. Tous  1. Hommes  2. Femmes\n");
+    int genre_filtre = saisir_entier("Genre : ", 0, 2);
+    printf("Affichage : 1. Par age  2. Par tranche de 10 ans\n");
+    int affichage = saisir_entier("Affichage : ", 1, 2);
+
+    // total des victimes qui passent les filtres, pour calculer les pourcentages
+    int total = 0;
+    for (const NoeudAge *n = tete; n != NULL; n = n->suivant) {
+        total += compter_filtre(n, type_filtre, genre_filtre);
+    }
+
+    printf("\n--- Repartition par age : %s, %s ---\n", nom_type(type_filtre), nom_genre(genre_filtre));
+    if (total == 0) {
+        printf("Aucune victime ne correspond a ces filtres.\n");
+        return;
+    }
+    printf("Total : %d victime(s)\n", total);
+
+    char etiquette[16];
+    if (affichage == 1) {
+        int nb_max = 0;
+        for (const NoeudAge *n = tete; n != NULL; n = n->suivant) {
+            int nb = compter_filtre(n, type_filtre, genre_filtre);
+            if (nb > nb_max) {
+                nb_max = nb;
+            }
+        }
+        // la liste est triee : on affiche les ages dans l'ordre
+        for (const NoeudAge *n = tete; n != NULL; n = n->suivant) {
+            int nb = compter_filtre(n, type_filtre, genre_filtre);
+            if (nb > 0) {
+                snprintf(etiquette, sizeof etiquette, "%d ans", n->age);
+                afficher_ligne_pourcentage(etiquette, nb, total, nb_max);
+            }
+        }
+    } else {
+        int tranches[13] = {0}; // 0-9, 10-19, ..., 120
+        for (const NoeudAge *n = tete; n != NULL; n = n->suivant) {
+            tranches[n->age / TAILLE_TRANCHE] += compter_filtre(n, type_filtre, genre_filtre);
+        }
+        int nb_max = 0;
+        for (int i = 0; i < 13; i++) {
+            if (tranches[i] > nb_max) {
+                nb_max = tranches[i];
+            }
+        }
+        for (int i = 12; i >= 0; i--) {
+            if (tranches[i] > 0) {
+                snprintf(etiquette, sizeof etiquette, "%d-%d", i * TAILLE_TRANCHE, i * TAILLE_TRANCHE + TAILLE_TRANCHE - 1);
+                afficher_ligne_pourcentage(etiquette, tranches[i], total, nb_max);
+            }
+        }
+    }
+}
+
 // libere toute la liste pour ne pas laisser de fuites sous valgrind
 void age_liberer(NoeudAge *tete) {
     NoeudAge *actuel = tete;
@@ -259,9 +381,10 @@ void menu_age(const char *fichier_csv) {
         printf("3. Afficher tous les ages\n");
         printf("4. Afficher la pyramide des ages\n");
         printf("5. Grandes tranches d'age\n");
+        printf("6. Pyramide en pourcentages (avec filtres type / genre)\n");
         printf("0. Quitter\n");
 
-        choix = saisir_entier("Choix : ", 0, 5);
+        choix = saisir_entier("Choix : ", 0, 6);
         if (choix == 0) {
             printf("Sortie du mode AGE_DATA.\n");
             break;
@@ -280,6 +403,8 @@ void menu_age(const char *fichier_csv) {
             afficher_pyramide(liste);
         } else if (choix == 5) {
             afficher_grandes_tranches(liste);
+        } else if (choix == 6) {
+            afficher_pyramide_filtree(liste);
         }
     }
 
