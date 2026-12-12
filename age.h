@@ -12,6 +12,7 @@ typedef struct NoeudAge {
 } NoeudAge;
 
 void menu_age(const char *fichier_csv);
-void age_free(NoeudAge *tete);
+void age_liberer(NoeudAge *tete);
 
 #endif
+
