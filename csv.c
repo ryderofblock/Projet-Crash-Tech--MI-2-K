@@ -6,43 +6,43 @@
 #include <string.h>
 
 // Lecture du fichier CSV ligne par ligne.
-// En gros on fait : csv_open -> csv_next en boucle -> csv_close
+// En gros on fait : csv_ouvrir -> csv_suivant en boucle -> csv_fermer
 
 
 // Ouvre le fichier et saute la ligne d'en-tête s'il y en a une
-int csv_open(CsvReader *reader, const char *path){
+int csv_ouvrir(LecteurCsv *lecteur, const char *chemin){
     int c;
-    reader->line = 0;
-    reader->file = fopen(path, "r");
-    if(reader->file == NULL){
+    lecteur->num_ligne = 0;
+    lecteur->fichier = fopen(chemin, "r");
+    if(lecteur->fichier == NULL){
         // strerror(errno) donne la vraie raison (fichier introuvable, pas les droits...)
-        fprintf(stderr, "Erreur: impossible d'ouvrir %s : %s\n", path, strerror(errno));
+        fprintf(stderr, "Erreur: impossible d'ouvrir %s : %s\n", chemin, strerror(errno));
         return 0;
     }
 
     // On regarde le tout premier caractère pour savoir s'il y a un en-tête
-    c = fgetc(reader->file);
+    c = fgetc(lecteur->fichier);
     if(c == EOF){
-        return 1; // fichier vide, pas une erreur, csv_next renverra juste CSV_END
+        return 1; // fichier vide, pas une erreur, csv_suivant renverra juste CSV_FIN
     }
     if(isdigit(c)){
         // Ça commence par un chiffre donc c'est déjà une année -> pas d'en-tête.
         // On remet le caractère dans le fichier sinon on perdrait le début de la ligne
-        ungetc(c, reader->file);
+        ungetc(c, lecteur->fichier);
     } else {
         // Sinon c'est l'en-tête (year;collision_id;...), on lit jusqu'au \n pour le sauter
         while(c != '\n' && c != EOF){
-            c = fgetc(reader->file);
+            c = fgetc(lecteur->fichier);
         }
-        reader->line = 1; // l'en-tête compte comme ligne 1, pour avoir les bons numéros dans les erreurs
+        lecteur->num_ligne = 1; // l'en-tête compte comme ligne 1, pour avoir les bons numéros dans les erreurs
     }
     return 1;
 }
 
-void csv_close(CsvReader *reader){
-    if(reader->file!=NULL){
-        fclose(reader->file);
-        reader->file=NULL; // comme ça si on appelle csv_close 2 fois ça plante pas
+void csv_fermer(LecteurCsv *lecteur){
+    if(lecteur->fichier!=NULL){
+        fclose(lecteur->fichier);
+        lecteur->fichier=NULL; // comme ça si on appelle csv_fermer 2 fois ça plante pas
     }
 }
 
@@ -70,7 +70,7 @@ static int separer_champs(char *ligne, char *champs[], int max){
 
 // Transforme le texte d'un champ en nombre.
 // - champ vide + obligatoire -> erreur
-// - champ vide + optionnel   -> on met CSV_EMPTY (-1)
+// - champ vide + optionnel   -> on met CSV_VIDE (-1)
 // Renvoie 1 si c'est bon, 0 si le champ est pas valide.
 static int lire_entier(const char *texte, int obligatoire, long *valeur){
     char *fin;
@@ -79,7 +79,7 @@ static int lire_entier(const char *texte, int obligatoire, long *valeur){
         if(obligatoire){
             return 0;
         }
-        *valeur = CSV_EMPTY;
+        *valeur = CSV_VIDE;
         return 1;
     }
     // strtol plutôt que atoi : atoi renvoie 0 pour "abc" et on ne verrait pas l'erreur.
@@ -95,38 +95,38 @@ static int lire_entier(const char *texte, int obligatoire, long *valeur){
     return 1;
 }
 
-// Petite fonction pour pas réécrire le même fprintf partout dans csv_next
-static CsvStatus erreur(const CsvReader *reader, const char *message){
-    fprintf(stderr, "Erreur ligne %d : %s\n", reader->line, message);
-    return CSV_ERROR;
+// Petite fonction pour pas réécrire le même fprintf partout dans csv_suivant
+static StatutCsv erreur(const LecteurCsv *lecteur, const char *message){
+    fprintf(stderr, "Erreur ligne %d : %s\n", lecteur->num_ligne, message);
+    return CSV_ERREUR;
 }
 
-// Lit la ligne suivante du fichier et remplit *record.
-// Renvoie CSV_OK si la ligne est bonne, CSV_ERROR si elle a un problème
-// (on peut rappeler csv_next derrière pour passer à la suivante), CSV_END à la fin.
-CsvStatus csv_next(CsvReader *reader, Record *record){
-    char ligne[CSV_LINE_MAX];
-    char *champs[CSV_FIELD_COUNT];
+// Lit la ligne suivante du fichier et remplit *enreg.
+// Renvoie CSV_OK si la ligne est bonne, CSV_ERREUR si elle a un problème
+// (on peut rappeler csv_suivant derrière pour passer à la suivante), CSV_FIN à la fin.
+StatutCsv csv_suivant(LecteurCsv *lecteur, Enregistrement *enreg){
+    char ligne[CSV_LIGNE_MAX];
+    char *champs[CSV_NB_CHAMPS];
     int nb_champs;
     long valeur;      // long parce que strtol renvoie un long, on caste après
     size_t longueur;
     int c;
 
     // On boucle seulement pour sauter les lignes vides, sinon on sort par un return
-    while(fgets(ligne, sizeof(ligne), reader->file) != NULL){
-        reader->line++;
+    while(fgets(ligne, sizeof(ligne), lecteur->fichier) != NULL){
+        lecteur->num_ligne++;
 
         // fgets garde le \n à la fin, on l'enlève
         longueur = strlen(ligne);
         if(longueur > 0 && ligne[longueur-1] == '\n'){
             ligne[--longueur] = '\0';
-        } else if(!feof(reader->file)){
+        } else if(!feof(lecteur->fichier)){
             // Pas de \n et pas la fin du fichier -> la ligne était plus grande que le tableau.
             // On lit le reste pour que le prochain appel reparte bien sur une nouvelle ligne
             do{
-                c = fgetc(reader->file);
+                c = fgetc(lecteur->fichier);
             } while(c != '\n' && c != EOF);
-            return erreur(reader, "ligne trop longue");
+            return erreur(lecteur, "ligne trop longue");
         }
         // Les fichiers faits sous Windows finissent par \r\n, on enlève aussi le \r
         if(longueur > 0 && ligne[longueur-1] == '\r'){
@@ -138,74 +138,74 @@ CsvStatus csv_next(CsvReader *reader, Record *record){
             continue;
         }
 
-        nb_champs = separer_champs(ligne, champs, CSV_FIELD_COUNT);
-        if(nb_champs != CSV_FIELD_COUNT){
-            return erreur(reader, "nombre de colonnes incorrect");
+        nb_champs = separer_champs(ligne, champs, CSV_NB_CHAMPS);
+        if(nb_champs != CSV_NB_CHAMPS){
+            return erreur(lecteur, "nombre de colonnes incorrect");
         }
 
-        // Maintenant on remplit le record colonne par colonne (même ordre que dans le fichier).
+        // Maintenant on remplit l'enregistrement colonne par colonne (même ordre que dans le fichier).
         // Pour lire_entier : 1 = obligatoire, 0 = peut être vide
 
-        // colonne 0 : year, obligatoire
+        // colonne 0 : annee, obligatoire
         if(!lire_entier(champs[0], 1, &valeur)){
-            return erreur(reader, "annee invalide");
+            return erreur(lecteur, "annee invalide");
         }
-        record->year = (int)valeur;
+        enreg->annee = (int)valeur;
 
-        // colonne 1 : collision_id, obligatoire
+        // colonne 1 : id_collision, obligatoire
         if(!lire_entier(champs[1], 1, &valeur)){
-            return erreur(reader, "collision_id invalide");
+            return erreur(lecteur, "id_collision invalide");
         }
-        record->collision_id = (int)valeur;
+        enreg->id_collision = (int)valeur;
 
-        // colonne 2 : vehicle_id, c'est du texte donc pas de conversion.
+        // colonne 2 : id_vehicule, c'est du texte donc pas de conversion.
         // On vérifie que ça rentre dans le tableau (>= car il faut la place du \0)
         if(strlen(champs[2]) >= CSV_ID_MAX){
-            return erreur(reader, "vehicle_id trop long");
+            return erreur(lecteur, "id_vehicule trop long");
         }
-        strcpy(record->vehicle_id, champs[2]); // si c'est vide on copie juste ""
+        strcpy(enreg->id_vehicule, champs[2]); // si c'est vide on copie juste ""
 
-        // colonne 3 : location, optionnelle
+        // colonne 3 : place, optionnelle
         if(!lire_entier(champs[3], 0, &valeur)){
-            return erreur(reader, "location invalide");
+            return erreur(lecteur, "place invalide");
         }
-        record->location = (int)valeur;
+        enreg->place = (int)valeur;
 
-        // colonne 4 : user_type, optionnel, mais si y a une valeur elle doit être 1, 2 ou 3
+        // colonne 4 : type_usager, optionnel, mais si y a une valeur elle doit être 1, 2 ou 3
         if(!lire_entier(champs[4], 0, &valeur) ||
-           (valeur != CSV_EMPTY && (valeur < 1 || valeur > 3))){
-            return erreur(reader, "user_type invalide");
+           (valeur != CSV_VIDE && (valeur < 1 || valeur > 3))){
+            return erreur(lecteur, "type_usager invalide");
         }
-        record->user_type = (signed char)valeur;
+        enreg->type_usager = (signed char)valeur;
 
-        // colonne 5 : severity, obligatoire et entre 1 et 4
+        // colonne 5 : gravite, obligatoire et entre 1 et 4
         if(!lire_entier(champs[5], 1, &valeur) ||
-           valeur < SEVERITY_UNHARMED || valeur > SEVERITY_LIGHT){
-            return erreur(reader, "severity invalide");
+           valeur < GRAVITE_INDEMNE || valeur > GRAVITE_LEGER){
+            return erreur(lecteur, "gravite invalide");
         }
-        record->severity = (signed char)valeur;
+        enreg->gravite = (signed char)valeur;
 
-        // colonne 6 : gender, optionnel.
+        // colonne 6 : genre, optionnel.
         // On vérifie juste que ça tient dans un signed char (max 127)
-        if(!lire_entier(champs[6], 0, &valeur) || valeur < CSV_EMPTY || valeur > 127){
-            return erreur(reader, "gender invalide");
+        if(!lire_entier(champs[6], 0, &valeur) || valeur < CSV_VIDE || valeur > 127){
+            return erreur(lecteur, "genre invalide");
         }
-        record->gender = (signed char)valeur;
+        enreg->genre = (signed char)valeur;
 
-        // colonne 7 : birth_year, optionnelle
+        // colonne 7 : annee_naissance, optionnelle
         if(!lire_entier(champs[7], 0, &valeur)){
-            return erreur(reader, "birth_year invalide");
+            return erreur(lecteur, "annee_naissance invalide");
         }
-        record->birth_year = (int)valeur;
+        enreg->annee_naissance = (int)valeur;
 
-        // colonne 8 : purpose, optionnel, même vérif que gender
-        if(!lire_entier(champs[8], 0, &valeur) || valeur < CSV_EMPTY || valeur > 127){
-            return erreur(reader, "purpose invalide");
+        // colonne 8 : trajet, optionnel, même vérif que genre
+        if(!lire_entier(champs[8], 0, &valeur) || valeur < CSV_VIDE || valeur > 127){
+            return erreur(lecteur, "trajet invalide");
         }
-        record->purpose = (signed char)valeur;
+        enreg->trajet = (signed char)valeur;
 
         return CSV_OK; // tout est bon
     }
     // fgets a renvoyé NULL -> plus rien à lire
-    return CSV_END;
+    return CSV_FIN;
 }
