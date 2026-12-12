@@ -5,7 +5,6 @@
 #include "csv.h"
 #include "age.h"
 
-#define TAILLE_LIGNE 512
 #define NB_TRANCHES 10
 #define TAILLE_TRANCHE 10
 #define LARGEUR_BARRE 30
@@ -71,35 +70,35 @@ static void compter_usager(NoeudAge *n, int type_usager, int sexe) {
     }
 }
 
-// lit le csv avec csv_next et remplit la liste chainee
+// lit le csv avec csv_suivant et remplit la liste chainee
 static NoeudAge *charger_ages(const char *fichier_csv) {
-    CsvReader lecteur;
-    Record ligne;
-    CsvStatus statut;
+    LecteurCsv lecteur;
+    Enregistrement ligne;
+    StatutCsv statut;
     NoeudAge *tete = NULL;
 
-    if (!csv_open(&lecteur, fichier_csv)) {
+    if (!csv_ouvrir(&lecteur, fichier_csv)) {
         return NULL;
     }
 
-    while ((statut = csv_next(&lecteur, &ligne)) == CSV_OK) {
+    while ((statut = csv_suivant(&lecteur, &ligne)) == CSV_OK) {
         // annee de naissance non renseignee : on ne peut pas calculer l'age
-        if (ligne.birth_year == CSV_EMPTY) {
+        if (ligne.annee_naissance == CSV_VIDE) {
             continue;
         }
-        int age = ligne.year - ligne.birth_year;
+        int age = ligne.annee - ligne.annee_naissance;
         if (age < 0 || age > 120) {
             continue;
         }
 
         NoeudAge *n = trouver_ou_creer(&tete, age);
-        compter_usager(n, ligne.user_type, ligne.gender);
+        compter_usager(n, ligne.type_usager, ligne.genre);
     }
 
-    csv_close(&lecteur);
+    csv_fermer(&lecteur);
 
-    if (statut == CSV_ERROR) {
-        age_free(tete);
+    if (statut == CSV_ERREUR) {
+        age_liberer(tete);
         return NULL;
     }
     return tete;
@@ -236,7 +235,7 @@ static void afficher_grandes_tranches(const NoeudAge *tete) {
 }
 
 // libere toute la liste pour ne pas laisser de fuites sous valgrind
-void age_free(NoeudAge *tete) {
+void age_liberer(NoeudAge *tete) {
     NoeudAge *actuel = tete;
     while (actuel != NULL) {
         NoeudAge *suivant = actuel->suivant;
@@ -284,5 +283,5 @@ void menu_age(const char *fichier_csv) {
         }
     }
 
-    age_free(liste);
+    age_liberer(liste);
 }
