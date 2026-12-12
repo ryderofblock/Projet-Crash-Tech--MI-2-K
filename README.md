@@ -176,7 +176,7 @@ Projet-Crash-Tech--MI-2-K/
 └── README.md
 ```
 
-Tous les modes lisent le fichier avec le même module `csv.c` (`csv_open`, `csv_next`, `csv_close`).
+Tous les modes lisent le fichier avec le même module `csv.c` (csv_ouvrir, csv_suivant, csv_fermer).
 
 ## Limitations
 
