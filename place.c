@@ -8,39 +8,39 @@ static double pourcentage(unsigned int partie, unsigned int total) {
 }
 
 void mode_place_du_mort(const char *fichier_csv) {
-    CsvReader lecteur;
-    Record ligne;
-    CsvStatus statut;
+    LecteurCsv lecteur;
+    Enregistrement ligne;
+    StatutCsv statut;
     unsigned int tues = 0;
     unsigned int conducteurs = 0;
     unsigned int passagers_avant = 0;
     unsigned int pietons = 0;
     unsigned int autres = 0;
 
-    if (!csv_open(&lecteur, fichier_csv)) {
+    if (!csv_ouvrir(&lecteur, fichier_csv)) {
         return;
     }
 
     // on ne garde que les personnes tuees, et on regarde ou elles etaient placees
-    while ((statut = csv_next(&lecteur, &ligne)) == CSV_OK) {
-        if (ligne.severity != SEVERITY_KILLED) {
+    while ((statut = csv_suivant(&lecteur, &ligne)) == CSV_OK) {
+        if (ligne.gravite != GRAVITE_TUE) {
             continue;
         }
         tues++;
-        if (ligne.location == 1) {
+        if (ligne.place == 1) {
             conducteurs++;
-        } else if (ligne.location == 2) {
+        } else if (ligne.place == 2) {
             passagers_avant++;
-        } else if (ligne.location == 10) {
+        } else if (ligne.place == 10) {
             pietons++;
         } else {
             autres++;
         }
     }
 
-    csv_close(&lecteur);
+    csv_fermer(&lecteur);
 
-    if (statut == CSV_ERROR) {
+    if (statut == CSV_ERREUR) {
         return;
     }
 
@@ -58,3 +58,4 @@ void mode_place_du_mort(const char *fichier_csv) {
     printf("\n%.1f %% des personnes tuees etaient a la place du passager avant.\n",
            pourcentage(passagers_avant, tues));
 }
+
