@@ -38,7 +38,7 @@ int main(int argc, char *argv[]) {
         mode_place_du_mort(fichier_csv); 
     }else {
         printf("Mode inconnu : %s\n", mode);
-        printf("Modes disponibles : YEAR_DATA, AGE_DATA, CRASH_DATA\n");
+        printf("Modes disponibles : YEAR_DATA, AGE_DATA, CRASH_DATA,PLACE_DU_MORT\n");
         return 1;
     }
 
