@@ -4,12 +4,12 @@
 #include "crash.h"
 #include "saisie.h"
 
-static Vehicule *trouver_ou_ajouter_vehicule(Accident *accident, const Record *ligne) {
+static Vehicule *trouver_ou_ajouter_vehicule(Accident *accident, const Enregistrement *ligne) {
     Vehicule *courant = accident->vehicules;
     Vehicule *dernier = NULL;
 
     while (courant != NULL) {
-        if (strcmp(courant->id, ligne->vehicle_id) == 0) {
+        if (strcmp(courant->id, ligne->id_vehicule) == 0) {
             return courant;
         }
         dernier = courant;
@@ -21,8 +21,8 @@ static Vehicule *trouver_ou_ajouter_vehicule(Accident *accident, const Record *l
         fprintf(stderr, "Erreur : memoire insuffisante\n");
         exit(EXIT_FAILURE);
     }
-    strcpy(nouveau->id, ligne->vehicle_id);
-    nouveau->trajet = ligne->purpose;
+    strcpy(nouveau->id, ligne->id_vehicule);
+    nouveau->trajet = ligne->trajet;
     nouveau->victimes = NULL;
     nouveau->suivant = NULL;
 
@@ -35,16 +35,16 @@ static Vehicule *trouver_ou_ajouter_vehicule(Accident *accident, const Record *l
     return nouveau;
 }
 
-static void ajouter_victime(Vehicule *vehicule, const Record *ligne) {
+static void ajouter_victime(Vehicule *vehicule, const Enregistrement *ligne) {
     Victime *nouvelle = malloc(sizeof(Victime));
     if (nouvelle == NULL) {
         fprintf(stderr, "Erreur : memoire insuffisante\n");
         exit(EXIT_FAILURE);
     }
-    nouvelle->annee_naissance = (short)ligne->birth_year;
-    nouvelle->type_usager = ligne->user_type;
-    nouvelle->genre = ligne->gender;
-    nouvelle->gravite = ligne->severity;
+    nouvelle->annee_naissance = (short)ligne->annee_naissance;
+    nouvelle->type_usager = ligne->type_usager;
+    nouvelle->genre = ligne->genre;
+    nouvelle->gravite = ligne->gravite;
     nouvelle->suivant = NULL;
 
     if (vehicule->victimes == NULL) {
@@ -60,30 +60,30 @@ static void ajouter_victime(Vehicule *vehicule, const Record *ligne) {
 
 // Renvoie 1 si succès, 0 si erreur. *racine reçoit l'arbre rempli.
 static int charger_accidents(const char *fichier_csv, Accident **racine) {
-    CsvReader lecteur;
-    Record ligne;
-    CsvStatus statut;
+    LecteurCsv lecteur;
+    Enregistrement ligne;
+    StatutCsv statut;
     Accident *accident = NULL;
     int nb_lignes = 0;
 
     *racine = NULL;
-    if (!csv_open(&lecteur, fichier_csv)) {
+    if (!csv_ouvrir(&lecteur, fichier_csv)) {
         return 0;
     }
 
-    while ((statut = csv_next(&lecteur, &ligne)) == CSV_OK) {
+    while ((statut = csv_suivant(&lecteur, &ligne)) == CSV_OK) {
         // les victimes d'un même accident se suivent : pas besoin de rechercher dans l'arbre
-        if (accident == NULL || accident->cle != calculer_cle(ligne.year, ligne.collision_id)) {
-            *racine = avl_inserer(*racine, ligne.year, ligne.collision_id, &accident);
+        if (accident == NULL || accident->cle != calculer_cle(ligne.annee, ligne.id_collision)) {
+            *racine = avl_inserer(*racine, ligne.annee, ligne.id_collision, &accident);
         }
         Vehicule *vehicule = trouver_ou_ajouter_vehicule(accident, &ligne);
         ajouter_victime(vehicule, &ligne);
         nb_lignes++;
     }
 
-    csv_close(&lecteur);
+    csv_fermer(&lecteur);
 
-    if (statut == CSV_ERROR) {
+    if (statut == CSV_ERREUR) {
         avl_liberer(*racine);
         *racine = NULL;
         return 0;
@@ -134,7 +134,7 @@ static const char *texte_trajet(int trajet) {
 }
 
 static void afficher_accident(const Accident *accident) {
-    printf("\n--- Accident %08d (%d) ---\n", accident->collision_id, accident->annee);
+    printf("\n--- Accident %08d (%d) ---\n", accident->id_collision, accident->annee);
 
     for (const Vehicule *v = accident->vehicules; v != NULL; v = v->suivant) {
         printf("  Vehicule %s - trajet : %s\n", v->id[0] ? v->id : "(sans id)", texte_trajet(v->trajet));
@@ -183,3 +183,4 @@ void menu_crash(const char *fichier_csv) {
 
     avl_liberer(racine);
 }
+
