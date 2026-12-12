@@ -19,18 +19,18 @@ typedef struct Vehicule {
 } Vehicule;
 
 typedef struct Accident {
-    unsigned long long cle;   // annee * 100000000 + collision_id
+    unsigned long long cle;   // annee * 100000000 + id_collision
     short annee;
-    int collision_id;
+    int id_collision;
     signed char hauteur;
     Vehicule *vehicules;
     struct Accident *gauche;
     struct Accident *droite;
 } Accident;
 
-unsigned long long calculer_cle(int annee, int collision_id);
+unsigned long long calculer_cle(int annee, int id_collision);
 int avl_hauteur(const Accident *noeud);
-Accident *avl_inserer(Accident *noeud, int annee, int collision_id, Accident **trouve);
+Accident *avl_inserer(Accident *noeud, int annee, int id_collision, Accident **trouve);
 Accident *avl_chercher(Accident *racine, unsigned long long cle);
 void avl_liberer(Accident *racine);
 
